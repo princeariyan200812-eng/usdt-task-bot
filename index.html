@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>USDT Task Hub</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080b17;color:#f5f7ff;font-family:Inter,Arial,sans-serif}
+.wrap{max-width:430px;margin:auto;padding:14px 12px 86px}.top{display:flex;justify-content:space-between;align-items:center;padding:10px 4px}
+.brand{font-weight:800;font-size:20px}.online{font-size:12px;color:#48e0a0;background:#10182a;padding:7px 10px;border-radius:20px}
+.card{background:#151b2c;border:1px solid #252e45;border-radius:22px;padding:18px;margin:10px 0}
+.xp{font-size:42px;font-weight:900;margin:5px 0}.muted{color:#8f9ab4}.green{color:#28e0a0}
+.btn{border:0;border-radius:14px;padding:14px 18px;font-weight:800;font-size:15px;cursor:pointer}
+.primary{background:#7837e8;color:white}.secondary{background:#171e30;color:white;border:1px solid #29344d}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.stat{text-align:center;padding:16px 8px;background:#151b2c;border-radius:16px}
+.stat b{display:block;font-size:20px;margin-top:5px}.screen{display:none}.screen.active{display:block}
+.task{display:flex;align-items:center;gap:12px;background:#151b2c;border:1px solid #27314a;padding:13px;border-radius:17px;margin:9px 0}
+.icon{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#202945;font-size:22px}.grow{flex:1}.task b{font-size:14px}.task small{color:#a887ff}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#0c1020;border-top:1px solid #202943;display:flex;justify-content:center;z-index:5}
+.nav button{flex:1;max-width:105px;background:none;border:0;color:#71809e;padding:12px 4px;font-weight:700}.nav button.active{color:#a45cff}
+input{width:100%;padding:13px;border-radius:12px;border:1px solid #2b3650;background:#0d1220;color:white;margin:7px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="top"><div class="brand">💎 USDT Task Hub</div><div class="online">● Online</div></div>
+
+<section id="home" class="screen active">
+<div class="card">
+<div class="muted">YOUR XP</div><div class="xp" id="xp">0</div>
+<div class="green">💵 ≈ <span id="value">0.00</span> USDT</div>
+</div>
+<div class="grid">
+<div class="stat">☑️<span class="muted">Tasks</span><b id="done">0/0</b></div>
+<div class="stat">🔥<span class="muted">Streak</span><b>1</b></div>
+<div class="stat">👥<span class="muted">Refs</span><b id="refs">0</b></div>
+</div>
+<div class="card">
+<h3>🔥 Daily Check-in</h3><p class="muted">Day 1 reward: +10 XP</p>
+<button class="btn primary" onclick="checkin()">Check In</button>
+</div>
+</section>
+
+<section id="earn" class="screen">
+<div class="card"><h2>⚡ Earn</h2><p class="muted">Complete tasks and collect XP.</p></div>
+<div id="tasks"></div>
+</section>
+
+<section id="refer" class="screen">
+<div class="card"><h2>👥 Referral</h2><p class="muted">Invite friends and earn XP.</p>
+<h2 class="green">Unlimited Earnings 🚀</h2>
+<p>Get <b>250 XP</b> for each successful referral.</p>
+<div class="card"><div class="muted">Your Referral Link</div><input id="refLink" readonly></div>
+</div>
+</section>
+
+<section id="account" class="screen">
+<div class="card"><h2>👤 Account</h2><p>User: <b id="username">Guest</b></p><p>Telegram ID: <span id="uid">-</span></p></div>
+<div class="card"><h3>💸 Withdraw USDT</h3>
+<input id="amount" type="number" step="0.01" placeholder="Amount in USDT">
+<input id="address" placeholder="USDT wallet address">
+<select id="network" style="width:100%;padding:13px;background:#0d1220;color:white;border:1px solid #2b3650;border-radius:12px">
+<option>TRC20</option><option>BEP20</option><option>ERC20</option>
+</select>
+<button class="btn primary" style="margin-top:10px;width:100%" onclick="withdraw()">Submit Withdrawal</button>
+</div>
+</section>
+</div>
+
+<div class="nav">
+<button class="active" onclick="show('home',this)">⌂<br>Home</button>
+<button onclick="show('earn',this)">☷<br>Earn</button>
+<button onclick="show('refer',this)">🎁<br>Refer</button>
+<button onclick="show('account',this)">♙<br>Account</button>
+</div>
+
+<script>
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+
+let u = tg?.initDataUnsafe?.user || {id: 10001, username:"DemoUser"};
+
+async function api(path, options={}) {
+  const r = await fetch(path, {headers:{'Content-Type':'application/json'}, ...options});
+  const data = await r.json();
+  if(!r.ok) throw new Error(data.detail || data.message || 'Request failed');
+  return data;
+}
+async function load(){
+  const user = await api('/api/user',{method:'POST',body:JSON.stringify({telegram_id:u.id,username:u.username||''})});
+  document.getElementById('xp').textContent=user.xp.toLocaleString();
+  document.getElementById('value').textContent=(user.xp/10000).toFixed(2);
+  document.getElementById('refs').textContent=user.referrals;
+  document.getElementById('username').textContent=u.username||'User';
+  document.getElementById('uid').textContent=u.id;
+  document.getElementById('refLink').value='https://t.me/YourBot?start='+u.id;
+  const tasks=await api('/api/tasks?telegram_id='+u.id);
+  const completed=tasks.filter(x=>x.completed_at).length;
+  document.getElementById('done').textContent=completed+'/'+tasks.length;
+  document.getElementById('tasks').innerHTML=tasks.map(t=>`
+    <div class="task"><div class="icon">⚡</div><div class="grow"><b>${escapeHtml(t.title)}</b><br><small>💎 ${t.reward} XP</small></div>
+    ${t.completed_at?'<button class="btn secondary">Done</button>':`<button class="btn primary" onclick="completeTask(${t.id},'${encodeURIComponent(t.url)}')">Start</button>`}
+    </div>`).join('') || '<div class="card">No active tasks yet.</div>';
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]))}
+function show(id,btn){document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.nav button').forEach(x=>x.classList.remove('active'));btn.classList.add('active')}
+async function completeTask(id,url){
+  window.open(decodeURIComponent(url),'_blank');
+  setTimeout(async()=>{
+    try{const r=await api('/api/complete',{method:'POST',body:JSON.stringify({telegram_id:u.id,task_id:id})}); alert(r.message||('+'+r.reward+' XP')); load()}catch(e){alert(e.message)}
+  },3000);
+}
+async function checkin(){try{const r=await api('/api/checkin?telegram_id='+u.id,{method:'POST'});alert(r.message||('+'+r.reward+' XP'));load()}catch(e){alert(e.message)}}
+async function withdraw(){
+  try{
+    const amount=Number(document.getElementById('amount').value);
+    const address=document.getElementById('address').value;
+    const network=document.getElementById('network').value;
+    const r=await api('/api/withdraw',{method:'POST',body:JSON.stringify({telegram_id:u.id,amount,address,network})});
+    alert(r.message); load();
+  }catch(e){alert(e.message)}
+}
+load();
+</script>
+</body>
+</html>
